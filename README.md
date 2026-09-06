@@ -1,169 +1,113 @@
+# 3-Tier Web Application with Docker Compose & Nginx
 
-# DevOps Shack User Management App
+A fully containerized web application with separate frontend, backend (Node.js + Express), and database (MySQL) tiers — all orchestrated with Docker Compose and fronted by an Nginx reverse proxy.
 
-This is a full-stack application for managing users with a front-end built using HTML, CSS, and JavaScript, and a back-end powered by Node.js, Express, and MySQL.
+## What This Does
 
-## Table of Contents
+One command spins up the entire application stack:
 
-- [Features](#features)
-- [Prerequisites](#prerequisites)
-- [Setup Instructions](#setup-instructions)
-  - [1. Setting Up MySQL Server](#1-setting-up-mysql-server)
-  - [2. Configuring and Running the Client](#2-configuring-and-running-the-client)
-  - [3. Configuring and Running the Server](#3-configuring-and-running-the-server)
-- [Usage](#usage)
-- [License](#license)
+```bash
+docker-compose up -d
+```
 
-## Features
+This starts 3 containers:
 
-- Add new users with a name, email, and role (User/Admin).
-- View a list of all users.
-- Edit user details.
-- Delete users.
-- Responsive and user-friendly UI.
-- Smooth animations and minimalistic design.
+```
+                    ┌─────────────────────────────────────────┐
+                    │           Docker Network (bridge)        │
+                    │                                          │
+┌──────────┐       │  ┌─────────┐    ┌──────────┐    ┌──────┐│
+│  Client   │──────│→ │  Nginx  │───→│ Node.js  │───→│MySQL ││
+│ (Browser) │      │  │ :80     │    │ :3000    │    │:3306 ││
+└──────────┘       │  └─────────┘    └──────────┘    └──────┘│
+                    │  (public)       (internal)    (internal) │
+                    └─────────────────────────────────────────┘
+```
 
-## Prerequisites
+- **Nginx** — Reverse proxy, only container exposed to the outside (port 80)
+- **Node.js API** — Backend server, only accessible within Docker network
+- **MySQL** — Database, isolated in internal network, data persisted via Docker volume
 
-Before setting up this project, ensure you have the following installed on your machine:
+## Tech Stack
+- **Docker & Docker Compose** — Container orchestration
+- **Node.js + Express** — Backend REST API
+- **MySQL** — Relational database
+- **Nginx** — Reverse proxy & load balancer
 
-- [Node.js](https://nodejs.org/) (version 12.x or higher)
-- [MySQL](https://www.mysql.com/) (version 5.7 or higher)
+## Project Structure
+```
+.
+├── docker-compose.yml      # Defines all 3 services + networks + volumes
+├── backend/
+│   ├── Dockerfile          # Node.js container build
+│   ├── server.js           # Express API server
+│   ├── package.json
+│   └── ...
+├── nginx/
+│   └── nginx.conf          # Reverse proxy configuration
+└── README.md
+```
 
-## Setup Instructions
+## Setup & Run
 
-### 1. Setting Up MySQL Server
+### Prerequisites
+- Docker and Docker Compose installed
 
-First, you need to set up a MySQL server on your local machine.
+### Quick Start
+```bash
+# Clone the repo
+git clone https://github.com/faizalbagwan786/3-Tier-NodeJS-MySql-Docker-main.git
+cd 3-Tier-NodeJS-MySql-Docker-main
 
-1. **Update the package index:**
+# Start all containers
+docker-compose up -d
 
-   ```bash
-   sudo apt update
-   ```
+# Check running containers
+docker ps
 
-2. **Install the MySQL server:**
+# Open in browser
+# http://localhost
+```
 
-   ```bash
-   sudo apt install mysql-server
-   ```
+### Stop & Clean Up
+```bash
+# Stop containers
+docker-compose down
 
-3. **Log in to the MySQL shell as root:**
+# Stop and remove volumes (deletes database data)
+docker-compose down -v
+```
 
-   ```bash
-   sudo mysql -u root
-   ```
+## Key Docker Concepts Used
 
-4. **Set a password for the root user and update the authentication method:**
+| Concept | How It's Used |
+|---------|---------------|
+| **Multi-container orchestration** | `docker-compose.yml` defines 3 services that start together |
+| **Bridge networking** | Containers communicate internally by service name (e.g., `mysql:3306`) |
+| **Port mapping** | Only Nginx exposes port 80 to the host machine |
+| **Volume persistence** | MySQL data survives container restarts via named volume |
+| **Environment variables** | Database credentials passed via `environment:` in compose file |
+| **Depends_on** | Backend waits for MySQL; Nginx waits for backend |
 
-   ```sql
-   ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY 'password';
-   FLUSH PRIVILEGES;
-   ```
+## Nginx Reverse Proxy Config
+```nginx
+server {
+    listen 80;
 
-   Replace `'password'` with a secure password of your choice.
+    location / {
+        proxy_pass http://backend:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+}
+```
 
-5. **Exit the MySQL shell:**
+## What I Learned
+- How Docker Compose orchestrates multi-container applications
+- Isolating database containers in internal networks for security
+- Configuring Nginx as a reverse proxy (proxy_pass, upstream)
+- Managing persistent data with Docker volumes
+- Debugging container networking issues (`docker network inspect`, `docker logs`)
 
-   ```sql
-   exit;
-   ```
-
-6. **Log in to the MySQL shell again with the new password:**
-
-   ```bash
-   sudo mysql -u root -p
-   ```
-
-   Enter the password you set in the previous step.
-
-7. **Create a new database:**
-
-   ```sql
-   CREATE DATABASE test_db;
-   ```
-
-8. **Switch to the new database:**
-
-   ```sql
-   USE test_db;
-   ```
-
-9. **Create the `users` table:**
-
-   ```sql
-   CREATE TABLE users (
-       id INT AUTO_INCREMENT PRIMARY KEY,
-       name VARCHAR(255) NOT NULL,
-       email VARCHAR(255) NOT NULL UNIQUE,
-       role ENUM('Admin', 'User') NOT NULL
-   );
-   ```
-
-   This table will store user information, including their name, email, and role.
-
-### 2. Configuring and Running the Client
-
-The client side of the application is built using modern JavaScript, HTML, and CSS. To configure and run the client:
-
-1. **Navigate to the client folder:**
-
-   ```bash
-   cd client
-   ```
-
-2. **Install the required dependencies:**
-
-   ```bash
-   npm install
-   ```
-
-3. **Build the client application:**
-
-   ```bash
-   npm run build
-   ```
-
-   This will create a production build of the client application, which will be served by the Express server.
-
-### 3. Configuring and Running the Server
-
-The server side is built using Node.js and Express and connects to the MySQL database to manage user data.
-
-1. **Navigate to the server folder:**
-
-   ```bash
-   cd server
-   ```
-
-2. **Install the required dependencies:**
-
-   ```bash
-   npm install
-   ```
-
-3. **Start the server:**
-
-   ```bash
-   npm start
-   ```
-
-   The server will run on `http://localhost:5000` by default.
-
-## Usage
-
-After following the setup instructions, you can access the application by navigating to `http://localhost:5000` in your web browser.
-
-### User Management Features:
-
-- **Add User:** Fill in the name, email, and role in the form and click "Add User" to add a new user.
-- **View Users:** The user list will be displayed below the form. Each user entry will have "Edit" and "Delete" buttons.
-- **Edit User:** Click the "Edit" button next to a user entry to update their details.
-- **Delete User:** Click the "Delete" button next to a user entry to remove them from the list.
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-### NOTE: This Application Should not be used for commercial purpose by anyone else other than DevOps Shack
-
+## Author
+**Faizal Bagwan** — [LinkedIn](https://www.linkedin.com/in/faizalbagwan/) | [GitHub](https://github.com/faizalbagwan786/)
